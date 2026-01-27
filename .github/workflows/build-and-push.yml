@@ -31,18 +31,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push base image
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Copy base image (amd64/arm64)
         run: |
-          docker pull postgres:${{ matrix.pg_major }}-trixie
-          docker tag postgres:${{ matrix.pg_major }}-trixie ${{ env.IMAGE_NAME }}:${{ matrix.pg_major }}-trixie
-          docker push ${{ env.IMAGE_NAME }}:${{ matrix.pg_major }}-trixie
+          skopeo copy --all \
+            docker://postgres:${{ matrix.pg_major }}-trixie \
+            docker://${{ env.IMAGE_NAME }}:${{ matrix.pg_major }}-trixie
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
+          platforms: linux/amd64,linux/arm64
           tags: |
             ${{ env.IMAGE_NAME }}:${{ matrix.pg_major }}-trixie-pgvector
           build-args: |
             PG_MAJOR=${{ matrix.pg_major }}
+            BASE_IMAGE=${{ env.IMAGE_NAME }}
